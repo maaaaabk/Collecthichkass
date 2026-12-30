@@ -73,7 +73,7 @@ jobs:
           chmod 644 configs.txt
 
           curl -fsS --no-progress-meter \
-            -F "chat_id=${CHAT_ID}" \
-            -F "document=@configs.txt" \
-            -F "caption=Auto update: ${COUNT} unique configs (failed: ${FAILED_SOURCES})" \
-            "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument"
+  -F "chat_id=${CHAT_ID}" \
+  -F "document=@./configs.txt;filename=configs.txt;type=text/plain" \
+  -F "caption=Auto update: ${COUNT} unique configs (failed: ${FAILED_SOURCES})" \
+  "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument"
