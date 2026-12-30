@@ -23,9 +23,55 @@ jobs:
           shuf -n 1000 raw.txt > small.txt
           mv small.txt raw.txt
           "$(go env GOPATH)/bin/xray-knife" http -f raw.txt -o valid.txt
-          grep -m 10 "://" valid.txt > today.txt
-          test -s today.txt
-          curl -f --form-string chat_id="$CHAT" \
-            -F document=@today.txt \
-            --form-string caption="کانفیگ‌های امروز | هیچکس فری نت" \
-            "https://api.telegram.org/bot$TOKEN/sendDocument"
+          cat > post.py <<'EOF'
+          import os, json, base64, html, urllib.request, urllib.parse
+
+          NAME = "هیچکس فری نت"
+
+          def rename(link, n):
+              tag = f"{NAME} {n}"
+              if link.startswith("vmess://"):
+                  try:
+                      s = link[8:]
+                      d = json.loads(base64.b64decode(s + "=" * (-len(s) % 4)))
+                      d["ps"] = tag
+                      return "vmess://" + base64.b64encode(json.dumps(d).encode()).decode()
+                  except Exception:
+                      return link
+              return link.split("#")[0] + "#" + urllib.parse.quote(tag)
+
+          picked = []
+          for line in open("valid.txt", encoding="utf-8"):
+              line = line.strip()
+              if "://" not in line:
+                  continue
+              new = rename(line, len(picked) + 1)
+              if len("\n\n".join(picked + [new])) > 3500:
+                  continue
+              picked.append(new)
+              if len(picked) == 10:
+                  break
+
+          if not picked:
+              raise SystemExit("no working config")
+
+          configs = html.escape("\n\n".join(picked))
+          text = (
+              "🚀 <b>کانفیگ‌های آماده تست</b>\n"
+              "━━━━━━━━━━━━━━\n"
+              f"📦 تعداد: {len(picked)} کانفیگ\n"
+              "📋 برای کپی همه، روی کادر زیر بزنید:\n\n"
+              f"<pre>{configs}</pre>\n"
+              "📱 در v2rayNG یا Hiddify از کلیپ‌بورد وارد کنید.\n"
+              "⚠️ تست اولیه خارج از ایران انجام شده؛ با آن‌ها وارد حساب بانکی نشوید.\n"
+              "━━━━━━━━━━━━━━\n"
+              "🛡 <b>عبور از هر سد؛ برای هر کس با هیچکس</b>\n"
+              "🆔 @hichkasfreenet"
+          )
+          data = urllib.parse.urlencode(
+              {"chat_id": os.environ["CHAT"], "text": text, "parse_mode": "HTML"}
+          ).encode()
+          url = f"https://api.telegram.org/bot{os.environ['TOKEN']}/sendMessage"
+          urllib.request.urlopen(url, data, timeout=60)
+          EOF
+          python3 post.py
