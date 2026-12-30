@@ -1,0 +1,27 @@
+name: daily-configs
+on:
+  schedule:
+    - cron: "30 5 * * *"   # ساعت ۹ صبح تهران
+  workflow_dispatch:
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+          cache: false
+      - env:
+          TOKEN: ${{ secrets.TOKEN }}
+          CHAT: ${{ secrets.CHAT }}
+          SUB: ${{ secrets.SUB }}
+        run: |
+          go install github.com/lilendian0x00/xray-knife/v11@latest
+          curl -fsSL "$SUB" -o raw.txt
+          grep -q "://" raw.txt || { base64 -d raw.txt > d.txt; mv d.txt raw.txt; }
+          "$(go env GOPATH)/bin/xray-knife" http -f raw.txt -o valid.txt
+          grep "://" valid.txt | head -n 10 > today.txt
+          test -s today.txt
+          curl -f -F chat_id="$CHAT" -F document=@today.txt \
+            -F caption="کانفیگ‌های امروز | هیچکس فری نت" \
+            "https://api.telegram.org/bot$TOKEN/sendDocument"
