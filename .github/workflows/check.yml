@@ -1,32 +1,3 @@
-name: Send Configs to Telegram
-
-on:
-  schedule:
-    - cron: "0 */6 * * *"
-  workflow_dispatch:
-
-jobs:
-  fetch-and-send:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-
-    steps:
-      - name: Fetch and send configs
-        env:
-          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: |
-          set -e
-
-          SOURCES=(
-            "https://raw.githubusercontent.com/barry-far/V2ray-Configs/main/All_Configs_Sub.txt"
-            "https://raw.githubusercontent.com/mahdibland/V2RayAggregator/master/sub/sub_merge.txt"
-          )
-
-          : > raw.txt
-          for url in "${SOURCES[@]}"; do
-            curl -fsSL --max-time 20 "$url" >> raw.txt || true
-          done
 
           name: Send Configs to Telegram
 
