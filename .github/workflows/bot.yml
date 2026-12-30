@@ -27,4 +27,5 @@ jobs:
           test -s today.txt
           curl -f --form-string chat_id="$CHAT" \
             -F document=@today.txt \
-            --form-strin
+            --form-string caption="کانفیگ‌های امروز | هیچکس فری نت" \
+            "https://api.telegram.org/bot$TOKEN/sendDocument"
