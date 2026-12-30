@@ -6,10 +6,11 @@ on:
 jobs:
   send:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.25"
+          go-version: "1.27"
           cache: false
       - env:
           TOKEN: ${{ secrets.TOKEN }}
@@ -19,9 +20,11 @@ jobs:
           go install github.com/lilendian0x00/xray-knife/v11@latest
           curl -fsSL "$SUB" -o raw.txt
           grep -q "://" raw.txt || { base64 -d raw.txt > d.txt; mv d.txt raw.txt; }
+          shuf -n 1000 raw.txt > small.txt
+          mv small.txt raw.txt
           "$(go env GOPATH)/bin/xray-knife" http -f raw.txt -o valid.txt
-          grep "://" valid.txt | head -n 10 > today.txt
+          grep -m 10 "://" valid.txt > today.txt
           test -s today.txt
-          curl -f -F chat_id="$CHAT" -F document=@today.txt \
-            -F caption="کانفیگ‌های امروز | هیچکس فری نت" \
-            "https://api.telegram.org/bot$TOKEN/sendDocument"
+          curl -f --form-string chat_id="$CHAT" \
+            -F document=@today.txt \
+            --form-strin
