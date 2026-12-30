@@ -18,7 +18,7 @@ jobs:
           BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
-          set -euo pipefail
+          set -eu
 
           SOURCES=(
             "https://raw.githubusercontent.com/mahdibland/V2RayAggregator/master/sub/sub_merge.txt"
@@ -28,22 +28,25 @@ jobs:
           FAILED_SOURCES=0
 
           for url in "${SOURCES[@]}"; do
-            BODY="$(curl -fsSL --retry 2 --retry-delay 2 --max-time 25 "$url" || true)"
-            if [ -z "$BODY" ]; then
+            if ! curl -fsSL --retry 2 --retry-delay 2 --max-time 25 "$url" -o body.tmp; then
               echo "Warning: failed to fetch $url" >&2
               FAILED_SOURCES=$((FAILED_SOURCES + 1))
               continue
             fi
 
-            CLEAN_BODY="$(printf '\%s' "$BODY" | tr -d '\r')"
-            if printf '%s' "$CLEAN_BODY" | grep -qvE '^(vless|vmess|trojan|ss)://'; then
-              DECODED="$(printf '\%s' "$CLEAN_BODY" | base64 -d 2>/dev/null | tr -d '\r' || true)"
-              if printf '%s' "$DECODED" | grep -qE '^(vless|vmess|trojan|ss)://'; then
-                CLEAN_BODY="$DECODED"
+            tr -d '\r' < body.tmp > clean.tmp
+
+            if ! grep -qE '^(vless|vmess|trojan|ss)://' clean.tmp; then
+              if base64 -d clean.tmp > decoded.tmp 2>/dev/null; then
+                tr -d '\r' < decoded.tmp > decoded_clean.tmp
+                if grep -qE '^(vless|vmess|trojan|ss)://' decoded_clean.tmp; then
+                  mv decoded_clean.tmp clean.tmp
+                fi
               fi
             fi
 
-            printf '%s\n' "$CLEAN_BODY" >> raw.txt
+            cat clean.tmp >> raw.txt
+            echo "" >> raw.txt
           done
 
           grep -hE '^(vless|vmess|trojan|ss)://' raw.txt \
@@ -53,7 +56,7 @@ jobs:
           awk 'NR <= 150' dedup.txt > configs.txt
 
           COUNT="$(wc -l < configs.txt | tr -d ' ')"
-          echo "Found $COUNT unique configs (failed sources:$FAILED_SOURCES)"
+          echo "Found $COUNT unique configs (failed sources: $FAILED_SOURCES)"
 
           if [ "$COUNT" -eq 0 ]; then
             curl -fsS -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
@@ -65,5 +68,5 @@ jobs:
           curl -fsS --no-progress-meter \
             -F "chat_id=${CHAT_ID}" \
             -F "document=@configs.txt;type=text/plain" \
-            -F "caption=Auto update: ${COUNT} unique configs (failed:${FAILED_SOURCES})" \
-            "
+            -F "caption=Auto update: ${COUNT} unique configs (failed: ${FAILED_SOURCES})" \
+            "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument"
