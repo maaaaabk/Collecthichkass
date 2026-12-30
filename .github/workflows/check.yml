@@ -17,6 +17,8 @@ jobs:
         env:
           BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          COUNT: "0"
+          FAILED_SOURCES: "0"
         run: |
           set -eu
 
@@ -73,8 +75,50 @@ jobs:
           chmod 644 configs.txt
           ls -lh configs.txt
 
-          curl -fsS --no-progress-meter \
-            -F "chat_id=${CHAT_ID}" \
-            -F "document=@configs.txt" \
-            -F "caption=Auto update: ${COUNT} unique configs (failed: ${FAILED_SOURCES})" \
-            "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument"
+          export COUNT FAILED_SOURCES
+
+          python3 - <<'EOF'
+import os, urllib.request, uuid
+
+bot_token = os.environ["BOT_TOKEN"].strip()
+chat_id = os.environ["CHAT_ID"].strip()
+count = os.environ["COUNT"].strip()
+failed = os.environ["FAILED_SOURCES"].strip()
+
+boundary = f"----WebKitFormBoundary{uuid.uuid4().hex}"
+filename = "configs.txt"
+with open(filename, "rb") as f:
+    file_bytes = f.read()
+
+caption = f"Auto update: {count} unique configs (failed: {failed})"
+
+parts = []
+def add_field(name, value):
+    parts.append(
+        f"--{boundary}\r\n"
+        f'Content-Disposition: form-data; name="{name}"\r\n\r\n'
+        f"{value}\r\n".encode("utf-8")
+    )
+
+add_field("chat_id", chat_id)
+add_field("caption", caption)
+parts.append(
+    f"--{boundary}\r\n"
+    f'Content-Disposition: form-data; name="document"; filename="{filename}"\r\n'
+    f"Content-Type: text/plain\r\n\r\n".encode("utf-8")
+    + file_bytes
+    + b"\r\n"
+)
+parts.append(f"--{boundary}--\r\n".encode("utf-8"))
+body = b"".join(parts)
+
+url = f"https://api.telegram.org/bot{bot_token}/sendDocument"
+req = urllib.request.Request(
+    url,
+    data=body,
+    headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+    method="POST",
+)
+with urllib.request.urlopen(req, timeout=60) as resp:
+    print("Telegram status:", resp.status)
+EOF
