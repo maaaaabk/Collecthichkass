@@ -61,7 +61,7 @@ jobs:
           awk 'NR <= 150' dedup.txt > configs.txt
 
           COUNT="$(wc -l < configs.txt | tr -d ' ')"
-          echo "Found $COUNT unique configs (failed sources: $FAILED_SOURCES)"
+          echo "Found ${COUNT} unique configs (failed sources: ${FAILED_SOURCES})"
 
           if [ "$COUNT" -eq 0 ] || [ ! -s configs.txt ]; then
             curl -fsS -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
@@ -71,9 +71,10 @@ jobs:
           fi
 
           chmod 644 configs.txt
+          ls -lh configs.txt
 
           curl -fsS --no-progress-meter \
-  -F "chat_id=${CHAT_ID}" \
-  -F "document=@./configs.txt;filename=configs.txt;type=text/plain" \
-  -F "caption=Auto update: ${COUNT} unique configs (failed: ${FAILED_SOURCES})" \
-  "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument"
+            -F "chat_id=${CHAT_ID}" \
+            -F "document=@configs.txt" \
+            -F "caption=Auto update: ${COUNT} unique configs (failed: ${FAILED_SOURCES})" \
+            "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument"
